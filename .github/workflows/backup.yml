@@ -1,0 +1,110 @@
+# ============================================================
+#  نسخة احتياطية تلقائية — كل يوم الساعة 03:00 بتوقيت الجزائر (02:00 UTC)
+#  ----------------------------------------------------------
+#  ماذا ينسخ:
+#   1) جدول الاستشارات tenders (كامل)        -> backup/tenders.json
+#   2) سجل التحميلات downloads (كامل)        -> backup/downloads.json
+#   3) قائمة الحسابات users (أدوار + إيميلات) -> backup/users.json
+#   4) ملفات PDF التي تغيّرت خلال 25 ساعة    -> R2: backups/files/YYYY-MM-DD/
+#      (نسخة خادمية داخل R2 — الملفات المحذوفة عند فتح الأظرفة تبقى محفوظة)
+#  أين يُحفظ:
+#   - داخل R2: backups/db/YYYY-MM-DD/ (90 يومًا) + backups/files/ (مداوم)
+#   - كـ Artifact في تبويب Actions (90 يومًا) — احتياط إضافي
+#  ----------------------------------------------------------
+#  متطلب: أسرار في GitHub (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_URL          = https://oxlrqapdxlivjzgrupxd.supabase.co
+#   SUPABASE_SERVICE_KEY  = مفتاح service_role (Supabase Dashboard -> Project Settings -> API)
+# ============================================================
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Export database (tenders + downloads + users)
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then
+            echo "::error::الأسرار SUPABASE_URL / SUPABASE_SERVICE_KEY غير مضبوطة — أضفها من Settings -> Secrets and variables -> Actions"
+            exit 1
+          fi
+          mkdir -p backup
+          H="apikey: $SB_KEY"
+          A="Authorization: Bearer $SB_KEY"
+          curl -sf -H "$H" -H "$A" "$SB_URL/rest/v1/tenders?select=*" -o backup/tenders.json
+          curl -sf -H "$H" -H "$A" "$SB_URL/rest/v1/downloads?select=*" -o backup/downloads.json
+          curl -sf -H "$H" -H "$A" "$SB_URL/auth/v1/admin/users?per_page=500" -o backup/users.json
+          curl -sf -H "$H" -H "$A" "$SB_URL/rest/v1/app_config?select=key,value" -o backup/app_config.json
+          echo "tenders:   $(jq 'length' backup/tenders.json)"
+          echo "downloads: $(jq 'length' backup/downloads.json)"
+          echo "users:     $(jq '.users | length' backup/users.json)"
+
+      - name: Copy to R2 (db daily + changed files)
+        if: always()
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -uo pipefail
+          if [ ! -f backup/app_config.json ]; then echo "skip: no export"; exit 0; fi
+          TODAY=$(date -u +%F)
+          ACC=$(jq -r '.[] | select(.key=="r2_account_id").value' backup/app_config.json)
+          BUCKET=$(jq -r '.[] | select(.key=="r2_bucket").value' backup/app_config.json)
+          AID=$(jq -r '.[] | select(.key=="r2_access_key_id").value' backup/app_config.json)
+          SECRET=$(jq -r '.[] | select(.key=="r2_secret_access_key").value' backup/app_config.json)
+          if [ "$ACC" = "null" ] || [ "$BUCKET" = "null" ] || [ "$AID" = "null" ] || [ "$SECRET" = "null" ]; then
+            echo "R2 غير مهيأة — النسخة محفوظة كـ Artifact فقط"
+            exit 0
+          fi
+          aws configure set aws_access_key_id "$AID"
+          aws configure set aws_secret_access_key "$SECRET"
+          aws configure set region auto
+          EP="https://$ACC.r2.cloudflarestorage.com"
+          # 1) نسخة قاعدة البيانات لليوم
+          aws s3 cp backup/ "s3://$BUCKET/backups/db/$TODAY/" --endpoint-url "$EP" --recursive
+          # 2) الملفات التي تغيّرت خلال 25 ساعة (نسخة خادمية — بلا تنزيل)
+          SINCE=$(date -u -d '25 hours ago' '+%Y-%m-%dT%H:%M:%SZ')
+          aws s3api list-objects-v2 --bucket "$BUCKET" --endpoint-url "$EP" \
+            --query 'Contents[].{Key:Key,Mod:LastModified}' --output text > /tmp/objs.txt || true
+          count=0
+          while read -r key mod; do
+            [ "$key" = "None" ] && continue
+            case "$key" in backups/*) continue ;; esac
+            if [[ "$mod" > "$SINCE" || "$mod" == "$SINCE" ]]; then
+              aws s3 cp "s3://$BUCKET/$key" "s3://$BUCKET/backups/files/$TODAY/$key" --endpoint-url "$EP" && count=$((count+1))
+            fi
+          done < /tmp/objs.txt
+          echo "files backed up: $count"
+          # 3) الاحتفاظ: حذف نسخ قاعدة البيانات الأقدم من 90 يومًا
+          CUTOFF=$(date -u -d '90 days ago' +%F)
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "backups/db/" --endpoint-url "$EP" \
+            --query 'Contents[].Key' --output text 2>/dev/null | while read -r k; do
+            [ "$k" = "None" ] && continue
+            d=$(echo "$k" | cut -d/ -f3)
+            if [[ "$d" < "$CUTOFF" ]]; then
+              aws s3api delete-object --bucket "$BUCKET" --key "$k" --endpoint-url "$EP"
+            fi
+          done
+          echo "done"
+
+      - name: Keep artifact (90 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 90
+          if-no-files-found: ignore
