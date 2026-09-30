@@ -238,6 +238,7 @@ Deno.serve(async (req) => {
         pdf_path: key,
         pdf_source: 'r2',
         status: 'published',
+        secure_link: true,
       });
       if (insErr) {
         // حذف الملف لتفادي الملفات اليتيمة
