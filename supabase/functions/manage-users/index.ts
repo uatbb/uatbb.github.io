@@ -115,8 +115,12 @@ Deno.serve(async (req) => {
 
   /* ---------- قائمة الحسابات (أي موظف نشط، مقيّدة بالنطاق) ---------- */
   if (action === 'list') {
-    const { data: users, error } = await db.auth.admin.listUsers();
-    if (error) return json({ error: error.message }, 500);
+    const listRes: any = await db.auth.admin.listUsers();
+    if (listRes.error) return json({ error: listRes.error.message }, 500);
+    // متوافق مع إصداري SDK: النتيجة إما مصفوفة أو كائن { users: [...] }
+    const users: any[] = Array.isArray(listRes.data)
+      ? listRes.data
+      : ((listRes.data && listRes.data.users) || []);
     const { data: profs } = await db.from('profiles').select('*');
     const pm: Record<string, any> = {};
     (profs || []).forEach((p: any) => (pm[p.id] = p));
