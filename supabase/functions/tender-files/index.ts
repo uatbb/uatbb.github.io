@@ -18,7 +18,6 @@ const CORS = {
 };
 
 const MAX_SIZE = 500 * 1024 * 1024; // سقف أمني 500MB (الواجهة تسمح بـ 200MB)
-const ROLES = ['super_admin', 'faculty_admin', 'committee', 'opener', 'viewer'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* ---------- توقيعات S3 (SigV4) — بدون مكتبات خارجية ---------- */
@@ -175,19 +174,15 @@ Deno.serve(async (req) => {
     .eq('id', userId)
     .maybeSingle();
   if (cProf && cProf.is_active === false) return json({ error: 'unauthorized' }, 401);
-  const callerRole: string = (() => {
-    const r = String((cProf && cProf.role) || '');
-    if (ROLES.includes(r)) return r;
-    const u: any = userData.user;
-    const legacy = String((u && u.app_metadata && u.app_metadata.role) || '');
-    return legacy === 'admin' ? 'super_admin' : ROLES.includes(legacy) ? legacy : '';
-  })();
+  // الصلاحيات الدقيقة (عمود permissions) — مطابقة لسياسات RLS و trigger
   const callerFaculty: string | null = (cProf && cProf.faculty_id) || null;
-  // نطاق كامل = جامعي، أو إداري كلية مركزي (بدون كلية) — مطابق لسياسات RLS
-  const fullScope = callerRole === 'super_admin' || (callerRole === 'faculty_admin' && !callerFaculty);
-  const canWrite = callerRole === 'super_admin' || callerRole === 'faculty_admin';
-  const canOpen = canWrite || callerRole === 'opener';
-  const tenderInScope = (tt: any): boolean => fullScope || (tt && (tt.faculty_id || null) === callerFaculty);
+  const cPerms: any = (cProf && cProf.permissions) || {};
+  const cScope: string = ['all', 'own', 'none'].includes(cPerms.scope) ? cPerms.scope : 'none';
+  const cActs: Record<string, boolean> = cPerms.actions || {};
+  const tenderInScope = (tt: any): boolean =>
+    cScope === 'all' || (cScope === 'own' && tt && (tt.faculty_id || null) === callerFaculty);
+  const canWrite = cScope !== 'none' && cActs.create === true;
+  const canOpen = cScope !== 'none' && cActs.open === true;
 
   let body: any;
   try {
