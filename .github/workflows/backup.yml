@@ -65,7 +65,8 @@ jobs:
           BUCKET=$(jq -r '.[] | select(.key=="r2_bucket").value' backup/app_config.json)
           AID=$(jq -r '.[] | select(.key=="r2_access_key_id").value' backup/app_config.json)
           SECRET=$(jq -r '.[] | select(.key=="r2_secret_access_key").value' backup/app_config.json)
-          if [ "$ACC" = "null" ] || [ "$BUCKET" = "null" ] || [ "$AID" = "null" ] || [ "$SECRET" = "null" ]; then
+          if [ -z "$ACC" ] || [ -z "$BUCKET" ] || [ -z "$AID" ] || [ -z "$SECRET" ] \
+            || [ "$ACC" = "null" ] || [ "$BUCKET" = "null" ] || [ "$AID" = "null" ] || [ "$SECRET" = "null" ]; then
             echo "R2 غير مهيأة — النسخة محفوظة كـ Artifact فقط"
             exit 0
           fi
