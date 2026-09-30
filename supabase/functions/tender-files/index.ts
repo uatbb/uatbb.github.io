@@ -18,6 +18,8 @@ const CORS = {
 };
 
 const MAX_SIZE = 500 * 1024 * 1024; // سقف أمني 500MB (الواجهة تسمح بـ 200MB)
+const ROLES = ['super_admin', 'faculty_admin', 'committee', 'opener', 'viewer'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* ---------- توقيعات S3 (SigV4) — بدون مكتبات خارجية ---------- */
 
@@ -166,12 +168,26 @@ Deno.serve(async (req) => {
   const { data: userData, error: userErr } = await db.auth.getUser(token);
   if (userErr || !userData || !userData.user) return json({ error: 'unauthorized' }, 401);
   const userId = userData.user.id;
-  // مغلق افتراضيًا: الدور من app_metadata (خادمي) — لا دور = صلاحيات معدومة
+  // الدور من الملف الشخصي الحي (لا يتأثر بتقادم الـ JWT) — مع app_metadata احتياطًا
+  const { data: cProf } = await db
+    .from('profiles')
+    .select('role, faculty_id, is_active')
+    .eq('id', userId)
+    .maybeSingle();
+  if (cProf && cProf.is_active === false) return json({ error: 'unauthorized' }, 401);
   const callerRole: string = (() => {
+    const r = String((cProf && cProf.role) || '');
+    if (ROLES.includes(r)) return r;
     const u: any = userData.user;
-    const r = String((u && u.app_metadata && u.app_metadata.role) || '');
-    return r === 'admin' || r === 'committee' || r === 'opener' ? r : '';
+    const legacy = String((u && u.app_metadata && u.app_metadata.role) || '');
+    return legacy === 'admin' ? 'super_admin' : ROLES.includes(legacy) ? legacy : '';
   })();
+  const callerFaculty: string | null = (cProf && cProf.faculty_id) || null;
+  // نطاق كامل = جامعي، أو إداري كلية مركزي (بدون كلية) — مطابق لسياسات RLS
+  const fullScope = callerRole === 'super_admin' || (callerRole === 'faculty_admin' && !callerFaculty);
+  const canWrite = callerRole === 'super_admin' || callerRole === 'faculty_admin';
+  const canOpen = canWrite || callerRole === 'opener';
+  const tenderInScope = (tt: any): boolean => fullScope || (tt && (tt.faculty_id || null) === callerFaculty);
 
   let body: any;
   try {
@@ -184,15 +200,14 @@ Deno.serve(async (req) => {
     const action = String(body.action || '');
     const tenderId = String(body.tender_id || '');
 
-    // صلاحيات العمليات: الإنشاء/الاستبدال/الحذف للإداري فقط — الفتح للإداري ولجنة الفتح
+    // صلاحيات العمليات: الإنشاء/الاستبدال/الحذف للإداري الجامعي وإداري الكلية — الفتح يضاف إليه لجنة الفتح
     if (
       (action === 'prepare-upload' || action === 'finalize-upload' || action === 'cancel-upload' ||
-        action === 'prepare-replace' || action === 'delete-tender') && callerRole !== 'admin'
+        action === 'prepare-replace' || action === 'delete-tender') && !canWrite
     ) {
       return json({ error: 'forbidden' }, 403);
     }
-    // فتح الأظرفة: إداري + لجنة فتح فقط (بصيغة صريحة — لا دور = مرفوض)
-    if (action === 'open-tender' && callerRole !== 'admin' && callerRole !== 'opener') {
+    if (action === 'open-tender' && !canOpen) {
       return json({ error: 'forbidden' }, 403);
     }
 
@@ -220,6 +235,15 @@ Deno.serve(async (req) => {
       }
       if (isNaN(new Date(opening).getTime())) return json({ error: 'bad_date' }, 400);
 
+      // الكلية (نظام الكليات) — إداري الكلية مرتبط بكليته فقط
+      let facultyId: string | null = String(body.faculty_id || '') || null;
+      if (facultyId) {
+        if (!UUID_RE.test(facultyId)) return json({ error: 'bad_faculty' }, 400);
+        const { data: f } = await db.from('faculties').select('id').eq('id', facultyId).maybeSingle();
+        if (!f) return json({ error: 'bad_faculty' }, 400);
+      }
+      if (!fullScope && facultyId !== callerFaculty) return json({ error: 'forbidden' }, 403);
+
       const cfg = await r2Config(db);
       const key = tenderId + '.pdf';
 
@@ -239,6 +263,7 @@ Deno.serve(async (req) => {
         pdf_source: 'r2',
         status: 'published',
         secure_link: true,
+        faculty_id: facultyId,
       });
       if (insErr) {
         // حذف الملف لتفادي الملفات اليتيمة
@@ -268,6 +293,7 @@ Deno.serve(async (req) => {
         .eq('id', tenderId)
         .maybeSingle();
       if (tErr || !t) return json({ error: 'not_found' }, 404);
+      if (!tenderInScope(t)) return json({ error: 'forbidden' }, 403);
       if (t.status !== 'published') return json({ error: 'already_opened' }, 409);
 
       // حذف الملف نهائيًا (R2 أو التخزين القديم)
@@ -310,6 +336,7 @@ Deno.serve(async (req) => {
         .eq('id', tenderId)
         .maybeSingle();
       if (tErr || !t) return json({ error: 'not_found' }, 404);
+      if (!tenderInScope(t)) return json({ error: 'forbidden' }, 403);
       if (t.status !== 'published' || t.pdf_source !== 'r2') return json({ error: 'bad_state' }, 409);
       const cfg = await r2Config(db);
       const uploadUrl = await presignUrl('PUT', { ...cfg, key: t.pdf_path }, 1800);
@@ -325,6 +352,7 @@ Deno.serve(async (req) => {
         .eq('id', tenderId)
         .maybeSingle();
       if (tErr || !t) return json({ error: 'not_found' }, 404);
+      if (!tenderInScope(t)) return json({ error: 'forbidden' }, 403);
       try {
         if (t.pdf_source === 'r2' && t.pdf_path) {
           const cfg = await r2Config(db);
