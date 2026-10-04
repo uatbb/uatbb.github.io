@@ -183,6 +183,7 @@ Deno.serve(async (req) => {
     cScope === 'all' || (cScope === 'own' && tt && (tt.faculty_id || null) === callerFaculty);
   const canWrite = cScope !== 'none' && cActs.create === true;
   const canOpen = cScope !== 'none' && cActs.open === true;
+  const fullScope = cScope === 'all';
 
   let body: any;
   try {
@@ -221,11 +222,12 @@ Deno.serve(async (req) => {
       const kind = String(body.kind || 'consultation') === 'tender' ? 'tender' : 'consultation';
       const reference = String(body.reference || '').trim();
       const title = String(body.title || '').trim();
+      const titleFr = String(body.title_fr || '').trim() || null;
       const duration = String(body.duration || '').trim() || null;
       const opening = String(body.opening_date || '');
       if (!tenderId || !reference || !title || !opening) return json({ error: 'missing_fields' }, 400);
       // حدود الطول (نفس قيود الواجهة) + صلاحية التاريخ
-      if (reference.length > 50 || title.length > 200 || (duration && duration.length > 100)) {
+      if (reference.length > 50 || title.length > 200 || (titleFr && titleFr.length > 200) || (duration && duration.length > 100)) {
         return json({ error: 'too_long' }, 400);
       }
       if (isNaN(new Date(opening).getTime())) return json({ error: 'bad_date' }, 400);
@@ -252,6 +254,7 @@ Deno.serve(async (req) => {
         kind,
         reference,
         title,
+        title_fr: titleFr,
         duration,
         opening_date: new Date(opening).toISOString(),
         pdf_path: key,
