@@ -3,3 +3,4 @@ public/
 remote-admin/
 serve.log
 js/gemini-config.js
+start-server.bat
