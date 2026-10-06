@@ -18,19 +18,55 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const ROLES = ['super_admin', 'faculty_admin', 'committee', 'opener', 'viewer'];
+const ROLES = ['super_admin', 'admin', 'admin_rectora', 'faculty_admin', 'committee', 'opener', 'viewer'];
 const ACTIONS = ['create', 'edit', 'delete', 'open', 'logs', 'accounts'];
+const PAGES = ['dashboard', 'create', 'tenders', 'opening', 'accounts', 'backup'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCOPES = ['all', 'own', 'none'];
 
 // القوالب الجاهزة (تُستخدم من الواجهة لتعبئة الصلاحيات)
-const PRESETS: Record<string, { scope: string; actions: Record<string, boolean> }> = {
-  super_admin: { scope: 'all', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: true } },
-  faculty_admin: { scope: 'own', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: true } },
-  committee: { scope: 'own', actions: { logs: true } },
-  opener: { scope: 'own', actions: { open: true, logs: true } },
-  viewer: { scope: 'own', actions: {} },
+const PRESETS: Record<string, { scope: string; actions: Record<string, boolean>; pages: Record<string, boolean> }> = {
+  super_admin: { scope: 'all', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: true }, pages: { dashboard: true, create: true, tenders: true, opening: true, accounts: true, backup: true } },
+  admin: { scope: 'all', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: true }, pages: { dashboard: true, create: true, tenders: true, opening: true, accounts: true, backup: true } },
+  admin_rectora: { scope: 'all', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: false }, pages: { dashboard: true, create: true, tenders: true, opening: true, accounts: false, backup: true } },
+  faculty_admin: { scope: 'own', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: true }, pages: { dashboard: true, create: true, tenders: true, opening: true, accounts: true, backup: false } },
+  committee: { scope: 'own', actions: { logs: true }, pages: { dashboard: true, create: false, tenders: true, opening: true, accounts: false, backup: false } },
+  opener: { scope: 'own', actions: { open: true, logs: true }, pages: { dashboard: true, create: false, tenders: true, opening: true, accounts: false, backup: false } },
+  viewer: { scope: 'own', actions: {}, pages: { dashboard: true, create: false, tenders: true, opening: false, accounts: false, backup: false } },
 };
+
+const ROLE_ALIASES: Record<string, string> = {
+  'super admin': 'super_admin',
+  'superadmin': 'super_admin',
+  'super_admin': 'super_admin',
+  'developer': 'super_admin',
+  'dev': 'super_admin',
+  'admin': 'admin',
+  'manager': 'admin',
+  'admin rectora': 'admin_rectora',
+  'admin rectorat': 'admin_rectora',
+  'rectorat': 'admin_rectora',
+  'admin central': 'admin_rectora',
+  'admin centrale': 'admin_rectora',
+  'admin faculté': 'faculty_admin',
+  'admin faculte': 'faculty_admin',
+  'admin faculty': 'faculty_admin',
+  'faculty_admin': 'faculty_admin',
+  'commission': 'committee',
+  'committee': 'committee',
+  'ouverture': 'opener',
+  'opener': 'opener',
+  'lecture seule': 'viewer',
+  'viewer': 'viewer',
+};
+
+function normalizeRole(raw: any): string {
+  const key = String(raw || '').trim().toLowerCase();
+  if (!key) return 'viewer';
+  if (ROLE_ALIASES[key]) return ROLE_ALIASES[key];
+  if (ROLES.includes(key)) return key;
+  return 'viewer';
+}
 
 function normalizePerms(input: any) {
   const scope = SCOPES.includes(input && input.scope) ? input.scope : 'own';
@@ -38,7 +74,11 @@ function normalizePerms(input: any) {
   ACTIONS.forEach((a) => {
     actions[a] = !!(input && input.actions && input.actions[a] === true);
   });
-  return { scope, actions };
+  const pages: Record<string, boolean> = {};
+  PAGES.forEach((p) => {
+    pages[p] = !input || !input.pages ? true : input.pages[p] !== false;
+  });
+  return { scope, actions, pages };
 }
 
 Deno.serve(async (req) => {
@@ -86,7 +126,7 @@ Deno.serve(async (req) => {
       faculty_id: null,
       is_active: false,
       pending: true,
-      permissions: { scope: 'own', actions: {} },
+      permissions: { ...PRESETS.viewer },
     });
     if (pErr) return json({ error: pErr.message }, 500);
     return json({ ok: true, id: data.user.id });
@@ -128,15 +168,20 @@ Deno.serve(async (req) => {
       .filter((u: any) => pm[u.id]) // فقط من له ملف (موظفون)
       .map((u: any) => {
         const p = pm[u.id];
+        const role = normalizeRole(p.role);
+        const permissions = normalizePerms(p.permissions);
+        if (!p.permissions || !p.permissions.pages) {
+          permissions.pages = PRESETS[role] ? { ...PRESETS[role].pages } : permissions.pages;
+        }
         return {
           id: u.id,
           email: u.email,
           full_name: p.full_name || (u.user_metadata && u.user_metadata.full_name) || '',
-          role: ROLES.includes(String(p.role)) ? String(p.role) : 'viewer',
+          role,
           faculty_id: p.faculty_id || null,
           is_active: !!p.is_active,
           pending: !!p.pending,
-          permissions: normalizePerms(p.permissions),
+          permissions,
           created_at: u.created_at,
           is_you: u.id === callerId,
         };
@@ -158,11 +203,13 @@ Deno.serve(async (req) => {
     const full_name = String(body.full_name || '').trim();
     let facultyId: string | null = String(body.faculty_id || '') || null;
     let permsToSet: { scope: string; actions: Record<string, boolean> };
+    let roleToSave: string;
     if (body.permissions) {
       permsToSet = normalizePerms(body.permissions);
+      roleToSave = ROLES.includes(String(body.role)) ? String(body.role) : normalizeRole(body.role);
     } else {
-      const preset = ROLES.includes(String(body.role)) ? String(body.role) : 'viewer';
-      permsToSet = { ...PRESETS[preset] };
+      roleToSave = ROLES.includes(String(body.role)) ? String(body.role) : normalizeRole(body.role);
+      permsToSet = { ...PRESETS[roleToSave] };
     }
     // منع التصعيد: نطاق "كل الكليات" يُمنح فقط لمَن نطاقه "كل الكليات"
     if (permsToSet.scope === 'all' && perms.scope !== 'all') return json({ error: 'forbidden' }, 403);
@@ -187,7 +234,7 @@ Deno.serve(async (req) => {
       id: data.user.id,
       email,
       full_name,
-      role: 'viewer',
+      role: roleToSave,
       faculty_id: facultyId,
       is_active: true,
       pending: false,
@@ -236,7 +283,7 @@ Deno.serve(async (req) => {
       const match = Object.keys(PRESETS).find((k) => JSON.stringify(PRESETS[k]) === JSON.stringify(p));
       patch.role = match || 'custom';
     } else if (body.role !== undefined) {
-      const preset = ROLES.includes(String(body.role)) ? String(body.role) : 'viewer';
+      const preset = ROLES.includes(String(body.role)) ? String(body.role) : normalizeRole(body.role);
       patch.permissions = { ...PRESETS[preset] };
       patch.role = preset;
     }
@@ -250,9 +297,31 @@ Deno.serve(async (req) => {
       patch.is_active = !!body.is_active;
       if (patch.is_active && tProf.pending) patch.pending = false;
     }
-    if (!Object.keys(patch).length) return json({ error: 'bad_request' }, 400);
+    if (body.full_name !== undefined) {
+      const fullName = String(body.full_name).trim();
+      if (!fullName || fullName.length > 100) return json({ error: 'bad_request' }, 400);
+      patch.full_name = fullName;
+    }
+    if (body.email !== undefined) {
+      const newEmail = String(body.email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(newEmail)) return json({ error: 'bad_email' }, 400);
+      patch.email = newEmail;
+    }
+    const authPatch: Record<string, any> = {};
+    if (patch.full_name) authPatch.user_metadata = { full_name: patch.full_name };
+    if (patch.email) authPatch.email = patch.email;
+    if (body.password !== undefined) {
+      const newPassword = String(body.password);
+      if (newPassword.length < 8) return json({ error: 'weak_password' }, 400);
+      authPatch.password = newPassword;
+    }
+    if (!Object.keys(patch).length && !Object.keys(authPatch).length) return json({ error: 'bad_request' }, 400);
     const { error: pErr } = await db.from('profiles').update(patch).eq('id', id);
     if (pErr) return json({ error: pErr.message }, 500);
+    if (Object.keys(authPatch).length) {
+      const { error: aErr } = await db.auth.admin.updateUserById(id, authPatch);
+      if (aErr) return json({ error: aErr.message }, 500);
+    }
     return json({ ok: true });
   }
 
