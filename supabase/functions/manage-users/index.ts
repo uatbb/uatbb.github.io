@@ -32,7 +32,7 @@ const PRESETS: Record<string, { scope: string; actions: Record<string, boolean>;
   faculty_admin: { scope: 'own', actions: { create: true, edit: true, delete: true, open: true, logs: true, accounts: true }, pages: { dashboard: true, create: true, tenders: true, opening: true, accounts: true, backup: false } },
   committee: { scope: 'own', actions: { logs: true }, pages: { dashboard: true, create: false, tenders: true, opening: true, accounts: false, backup: false } },
   opener: { scope: 'own', actions: { open: true, logs: true }, pages: { dashboard: true, create: false, tenders: true, opening: true, accounts: false, backup: false } },
-  viewer: { scope: 'own', actions: {}, pages: { dashboard: true, create: false, tenders: true, opening: false, accounts: false, backup: false } },
+  viewer: { scope: 'own', actions: { logs: true }, pages: { dashboard: true, create: false, tenders: true, opening: false, accounts: false, backup: false } },
 };
 
 const ROLE_ALIASES: Record<string, string> = {
