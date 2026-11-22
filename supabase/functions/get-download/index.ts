@@ -206,21 +206,12 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   );
 
-  // تحميل داخلي (لوحة الموظفين): يُسكت السجل فقط إذا كان المستدعي موظفًا مسجَّلًا (وليس الموقع العام)
-  let isStaff = false;
+  // رمز الموظف (إن وُجد) — يُتحقق منه بعد جلب الاستشارة لمطابقة النطاق
   const authHeader = req.headers.get('authorization') || '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (bearer) {
-    try {
-      const { data } = await db.auth.getUser(bearer);
-      isStaff = !!(data && data.user);
-    } catch {
-      isStaff = false;
-    }
-  }
-  const noLog = noLogRequested && isStaff;
+  let noLog = false;
 
-  if (!noLog && (!company || !phone || !email)) {
+  if (!noLogRequested && (!company || !phone || !email)) {
     return json({ error: 'missing_fields' }, 400);
   }
 
@@ -235,11 +226,38 @@ Deno.serve(async (req) => {
   // 1) تحقق: الاستشارة موجودة ومنشورة
   const { data: tender, error: tErr } = await db
     .from('tenders')
-    .select('id, reference, kind, title, pdf_path, pdf_source, status, opening_date')
+    .select('id, reference, kind, title, faculty_id, pdf_path, pdf_source, status, opening_date')
     .eq('id', tenderId)
     .maybeSingle();
   if (tErr || !tender || tender.status !== 'published') {
     return json({ error: 'unavailable' }, 404);
+  }
+
+  // no_log (تحميل داخلي بلا تسجيل) مسموح فقط لموظف نشط ومُفعّل،
+  // وضمن نطاقه، وله صلاحية open أو logs — وليس لأي JWT صالح.
+  if (noLogRequested && bearer) {
+    try {
+      const { data: authData } = await db.auth.getUser(bearer);
+      const uid = authData && authData.user ? authData.user.id : null;
+      if (uid) {
+        const { data: prof } = await db
+          .from('profiles')
+          .select('is_active, pending, faculty_id, permissions')
+          .eq('id', uid)
+          .maybeSingle();
+        const perms = (prof && prof.permissions) || {};
+        const acts = perms.actions || {};
+        const scope = ['all', 'own'].includes(perms.scope) ? perms.scope : 'none';
+        let staff = !!(prof && prof.is_active === true && !prof.pending
+          && scope !== 'none' && (acts.open === true || acts.logs === true));
+        if (staff && scope === 'own') {
+          staff = (tender.faculty_id || null) === (prof.faculty_id || null);
+        }
+        noLog = staff;
+      }
+    } catch {
+      noLog = false;
+    }
   }
 
   // 2) تسجيل/تحديث بيانات المتعامل — (يُتخطى في التحميل الداخلي)

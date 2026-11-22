@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
   // الدور من الملف الشخصي الحي (لا يتأثر بتقادم الـ JWT) — مع app_metadata احتياطًا
   const { data: cProf } = await db
     .from('profiles')
-    .select('role, faculty_id, is_active')
+    .select('role, faculty_id, is_active, permissions')
     .eq('id', userId)
     .maybeSingle();
   if (cProf && cProf.is_active === false) return json({ error: 'unauthorized' }, 401);

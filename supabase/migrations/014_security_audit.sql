@@ -48,7 +48,10 @@ create policy "tenders_staff_read" on public.tenders
   for select
   using (auth.jwt() -> 'app_metadata' ->> 'role' in ('admin', 'committee', 'opener'));
 
-alter table public.tenders force row level security;
+-- لا نستخدم FORCE RLS هنا: مهام pg_cron (011/012) تعمل بصلاحية مالك الجدول،
+-- و FORCE سيجعل سياسات RLS تُطبَّق عليها فلا تُحدَّث الاستشارات تلقائيًا.
+-- RLS مبقٍ على الحالتين، والسياسات في 018b هي التي تتحكم بالوصول.
+-- alter table public.tenders force row level security;
 
 -- ------------------------------------------------------------
 -- 2) سجل التحميلات — قراءة للفرق فقط
@@ -65,7 +68,8 @@ drop policy if exists "downloads_insert" on public.downloads;
 drop policy if exists "downloads_update" on public.downloads;
 drop policy if exists "downloads_delete" on public.downloads;
 
-alter table public.downloads force row level security;
+-- نفس السبب أعلاه: pg_cron يجب أن يقرأ/يكتب السجل دون JWT.
+-- alter table public.downloads force row level security;
 
 -- ------------------------------------------------------------
 -- 3) app_config (أسرار R2) — service_role فقط

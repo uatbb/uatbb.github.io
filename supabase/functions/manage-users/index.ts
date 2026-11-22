@@ -68,6 +68,15 @@ function normalizeRole(raw: any): string {
   return 'viewer';
 }
 
+// سياسات التخزين القديمة (014) لا تزال تتحقق من app_metadata.role = 'admin'.
+// نُبقي هذا الحقل متزامنًا مع الصلاحيات الدقيقة حتى يعمل رفع/استبدال الملفات.
+function appRoleFor(role: string, p?: any): string {
+  const acts = (p && p.actions) || {};
+  const scope = p && p.scope;
+  if (scope === 'all' && acts.accounts === true) return 'admin';
+  return ['super_admin', 'admin', 'admin_rectora', 'faculty_admin'].includes(role) ? 'admin' : 'viewer';
+}
+
 function normalizePerms(input: any) {
   const scope = SCOPES.includes(input && input.scope) ? input.scope : 'own';
   const actions: Record<string, boolean> = {};
@@ -153,6 +162,25 @@ Deno.serve(async (req) => {
   const inScope = (fid: string | null): boolean =>
     perms.scope === 'all' || (perms.scope === 'own' && (fid || null) === callerFaculty);
 
+  // منع التصعيد: لا يُمنح نطاق "كل الكليات" ولا إدارة الحسابات لمن لا يملكها
+  const canGrant = (p: any): boolean => {
+    const q = normalizePerms(p);
+    if (q.scope === 'all' && perms.scope !== 'all') return false;
+    if (q.actions.accounts === true && !canAccounts) return false;
+    return true;
+  };
+  // مزامنة app_metadata.role مع الدور/الصلاحيات (سياسات التخزين القديمة)
+  const syncAppRole = async (id: string, role: string, p: any) => {
+    try {
+      const { data: target } = await db.auth.admin.getUserById(id);
+      const meta = { ...((target && target.user && target.user.app_metadata) || {}), role: appRoleFor(role, p) };
+      await db.auth.admin.updateUserById(id, { app_metadata: meta });
+    } catch (e) {
+      // فشل مزامنة الـ JWT القديم لا يُفشل عملية قاعدة البيانات
+      console.warn('app_metadata sync failed', e);
+    }
+  };
+
   /* ---------- قائمة الحسابات (أي موظف نشط، مقيّدة بالنطاق) ---------- */
   if (action === 'list') {
     const listRes: any = await db.auth.admin.listUsers();
@@ -211,8 +239,8 @@ Deno.serve(async (req) => {
       roleToSave = ROLES.includes(String(body.role)) ? String(body.role) : normalizeRole(body.role);
       permsToSet = { ...PRESETS[roleToSave] };
     }
-    // منع التصعيد: نطاق "كل الكليات" يُمنح فقط لمَن نطاقه "كل الكليات"
-    if (permsToSet.scope === 'all' && perms.scope !== 'all') return json({ error: 'forbidden' }, 403);
+    // منع التصعيد: النطاق الأوسع وإدارة الحسابات فقط لمَن يملكها أصلًا
+    if (!canGrant(permsToSet)) return json({ error: 'forbidden' }, 403);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'bad_email' }, 400);
     if (password.length < 8) return json({ error: 'weak_password' }, 400);
     if (!full_name || full_name.length > 100) return json({ error: 'bad_request' }, 400);
@@ -227,7 +255,7 @@ Deno.serve(async (req) => {
       password,
       email_confirm: true,
       user_metadata: { full_name },
-      app_metadata: { role: 'viewer' },
+      app_metadata: { role: appRoleFor(roleToSave, permsToSet) },
     });
     if (!data || !data.user) return json({ error: 'create_failed' }, 500);
     const { error: pErr } = await db.from('profiles').upsert({
@@ -259,9 +287,13 @@ Deno.serve(async (req) => {
       if (fid && !UUID_RE.test(fid)) return json({ error: 'bad_faculty' }, 400);
       patch.faculty_id = fid;
     }
-    if (body.permissions) patch.permissions = normalizePerms(body.permissions);
+    if (body.permissions) {
+      if (!canGrant(body.permissions)) return json({ error: 'forbidden' }, 403);
+      patch.permissions = normalizePerms(body.permissions);
+    }
     const { error: pErr } = await db.from('profiles').update(patch).eq('id', id);
     if (pErr) return json({ error: pErr.message }, 500);
+    await syncAppRole(id, normalizeRole(tProf.role), patch.permissions || tProf.permissions);
     return json({ ok: true });
   }
 
@@ -276,15 +308,18 @@ Deno.serve(async (req) => {
 
     const patch: Record<string, any> = {};
     if (body.permissions) {
+      if (!canGrant(body.permissions)) return json({ error: 'forbidden' }, 403);
       const p = normalizePerms(body.permissions);
-      if (p.scope === 'all' && perms.scope !== 'all') return json({ error: 'forbidden' }, 403);
       patch.permissions = p;
       // تحديث اسم القالب إن طابق قالبًا معروفًا
       const match = Object.keys(PRESETS).find((k) => JSON.stringify(PRESETS[k]) === JSON.stringify(p));
       patch.role = match || 'custom';
     } else if (body.role !== undefined) {
       const preset = ROLES.includes(String(body.role)) ? String(body.role) : normalizeRole(body.role);
-      patch.permissions = { ...PRESETS[preset] };
+      const next = { ...PRESETS[preset] };
+      // منع ترقية مستخدم إلى نطاق/صلاحيات أعلى من المستدعي (مثل dev → super_admin)
+      if (!canGrant(next)) return json({ error: 'forbidden' }, 403);
+      patch.permissions = next;
       patch.role = preset;
     }
     if (body.faculty_id !== undefined) {
@@ -318,6 +353,9 @@ Deno.serve(async (req) => {
     if (!Object.keys(patch).length && !Object.keys(authPatch).length) return json({ error: 'bad_request' }, 400);
     const { error: pErr } = await db.from('profiles').update(patch).eq('id', id);
     if (pErr) return json({ error: pErr.message }, 500);
+    if (patch.role !== undefined || patch.permissions !== undefined) {
+      await syncAppRole(id, normalizeRole(patch.role || tProf.role), patch.permissions || tProf.permissions);
+    }
     if (Object.keys(authPatch).length) {
       const { error: aErr } = await db.auth.admin.updateUserById(id, authPatch);
       if (aErr) return json({ error: aErr.message }, 500);

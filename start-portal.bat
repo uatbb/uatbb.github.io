@@ -21,7 +21,7 @@ netstat -ano | findstr /r ":%PORT% " | findstr "LISTENING" >nul
 if %errorlevel%==0 goto open
 set /a t+=1
 if %t% lss 30 goto wait
-start "" mshta vbscript:MsgBox("Tender Portal: the server could not start. Check the file serve.log and your internet connection.",48,"Tender Portal")&close()
+start "" mshta vbscript:MsgBox("Tender Portal: the server could not start. Check the file serve.log and your internet connection.",48,"Tender Portal")^&close()
 exit /b 1
 
 :open
