@@ -1,1 +1,10 @@
+<<<<<<< HEAD
 js/gemini-config.js
+=======
+# المجلد public/ هو مستودع مستقل (الموقع العام) — لا يُرفَع مع هذا المستودع
+public/
+remote-admin/
+serve.log
+js/gemini-config.js
+start-server.bat
+>>>>>>> main

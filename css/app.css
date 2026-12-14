@@ -1453,6 +1453,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 #page-download .public-info-box-teal { background: rgba(240, 253, 250, 0.62); border-color: #ccfbf1; }
 #page-download .public-info-label { margin-bottom: 4px; font-size: 10px; font-weight: 800; color: rgba(4, 120, 87, 0.72); }
 #page-download .public-info-box-teal .public-info-label { color: rgba(15, 118, 110, 0.72); }
+#page-download .public-info-box-amber { background: rgba(254, 252, 232, 0.62); border-color: #fef3c7; }
+#page-download .public-info-box-amber .public-info-label { color: rgba(180, 83, 9, 0.72); }
+#page-download .public-badge-fee { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
 #page-download .public-info-value { font-size: 12px; font-weight: 700; color: #334155; }
 #page-download .public-form { display: flex; flex-direction: column; gap: 14px; }
 #page-download .public-field { display: flex; flex-direction: column; gap: 6px; }

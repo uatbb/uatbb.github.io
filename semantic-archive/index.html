@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="الأرشيف الذكي — إدارة مراسلات الجامعة وبحث دلالي بلغة طبيعية">
+  <title>الأرشيف الذكي — جامعة عين تموشنت بلحاج بوشعيب</title>
+  <link rel="icon" href="../img/logo.png">
+  <link rel="stylesheet" href="../fonts/tajawal.css">
+  <link rel="stylesheet" href="css/archive.css">
+  <link rel="stylesheet" href="css/app-ui.css">
+</head>
+<body>
+
+<!-- ==================== شاشة الدخول ==================== -->
+<div class="sa-login-screen" id="sa-login">
+  <div class="sa-login-decor sa-orb sa-orb-1"></div>
+  <div class="sa-login-decor sa-orb sa-orb-2"></div>
+  <div class="sa-login-card">
+    <div class="sa-login-emblem">
+      <svg viewBox="0 0 48 48" fill="none"><path d="M24 4 6 11v11c0 11 7.4 18.4 18 22 10.6-3.6 18-11 18-22V11L24 4Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M16 18h16M16 24h11M16 30h14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+    </div>
+    <p class="sa-login-eyebrow">جامعة عين تموشنت بلحاج بوشعيب</p>
+    <h1>الأرشيف الذكي</h1>
+    <p class="sa-login-sub">الدخول إلى بوابة المراسلات والوثائق</p>
+
+    <form id="sa-login-form" class="sa-login-form">
+      <label for="sa-email">البريد الإلكتروني</label>
+      <input id="sa-email" type="email" dir="ltr" placeholder="super@univ.dz" required autocomplete="username">
+      <label for="sa-pass">كلمة المرور</label>
+      <input id="sa-pass" type="password" dir="ltr" placeholder="Admin@123" required autocomplete="current-password">
+      <p class="sa-login-error hidden" id="sa-login-error"></p>
+      <button type="submit" class="sa-login-btn">دخول آمن <span>←</span></button>
+    </form>
+
+    <div class="sa-demo-accounts">
+      <p>حسابات تجريبية للعرض — اضغط للدخول المباشر</p>
+      <div class="sa-demo-grid">
+        <button type="button" data-login="super@univ.dz"><span class="sa-dot-role" style="background:#6d28d9"></span>سوبر أدمن</button>
+        <button type="button" data-login="admin@univ.dz"><span class="sa-dot-role" style="background:#0d9488"></span>المدير</button>
+        <button type="button" data-login="sg@univ.dz"><span class="sa-dot-role" style="background:#047857"></span>الأمين العام</button>
+        <button type="button" data-login="secretary@univ.dz"><span class="sa-dot-role" style="background:#b45309"></span>الكاتبة</button>
+      </div>
+      <small>كلمة المرور التجريبية: <b dir="ltr">Admin@123</b></small>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== التطبيق ==================== -->
+<div class="sa-app hidden" id="sa-app">
+
+  <!-- القائمة الجانبية -->
+  <aside class="sa-sidebar" id="sa-sidebar">
+    <div class="sa-side-brand">
+      <div class="sa-emblem"><svg viewBox="0 0 48 48" fill="none"><path d="M24 4 6 11v11c0 11 7.4 18.4 18 22 10.6-3.6 18-11 18-22V11L24 4Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M16 18h16M16 24h11M16 30h14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></div>
+      <div><b>الأرشيف الذكي</b><small>بوابة الأمين العام</small></div>
+    </div>
+    <nav class="sa-nav">
+      <button type="button" class="sa-nav-item active" data-page="dashboard" data-required="dashboard"><span class="sa-nav-ico">▦</span>لوحة التحكم</button>
+      <button type="button" class="sa-nav-item" data-page="archive" data-required="archive"><span class="sa-nav-ico">▤</span>الأرشيف والمراسلات</button>
+      <button type="button" class="sa-nav-item" data-page="ask" data-required="ask"><span class="sa-nav-ico">✦</span>اسأل الأرشيف</button>
+      <button type="button" class="sa-nav-item" data-page="accounts" data-required="accounts"><span class="sa-nav-ico">♙</span>إدارة الحسابات</button>
+      <button type="button" class="sa-nav-item" data-page="schema" data-required="schema"><span class="sa-nav-ico">⚙</span>الإدارات والجداول</button>
+      <button type="button" class="sa-nav-item" data-page="settings" data-required="settings"><span class="sa-nav-ico">⌁</span>الإعدادات والنفق</button>
+    </nav>
+    <div class="sa-side-user">
+      <div class="sa-avatar" id="sa-avatar">س</div>
+      <div class="sa-side-user-info"><b id="sa-user-name">—</b><span class="sa-role-pill" id="sa-user-role">—</span></div>
+      <button type="button" class="sa-logout" id="sa-logout" title="تسجيل الخروج">⏻</button>
+    </div>
+  </aside>
+
+  <!-- المحتوى -->
+  <div class="sa-main">
+    <header class="sa-topbar">
+      <button type="button" class="sa-menu-btn" id="sa-menu-btn">☰</button>
+      <h2 id="sa-page-title">لوحة التحكم</h2>
+      <div class="sa-top-actions">
+        <span class="sa-secure-pill"><span class="sa-live-dot"></span> جلسة آمنة</span>
+        <button type="button" class="sa-icon-btn" id="sa-theme-btn" title="تبديل المظهر">☾</button>
+      </div>
+    </header>
+
+    <main class="sa-content">
+
+      <!-- لوحة التحكم -->
+      <section class="sa-page" id="page-dashboard">
+        <div class="sa-page-hero">
+          <div>
+            <p class="sa-kicker"><span class="sa-sparkle">✦</span> أرشيف الجامعة بين يديك</p>
+            <h2>مرحباً، <span id="sa-hello">—</span></h2>
+            <p>تابع الصادر والوارد، واسأل الأرشيف بلغتك الطبيعية في أي لحظة.</p>
+          </div>
+          <button type="button" class="sa-hero-cta" data-goto="ask">اسأل الأرشيف ✦</button>
+        </div>
+        <div class="sa-dash-stats" id="sa-dash-stats"></div>
+
+        <!-- مركز الإنشاء من الداشبورد -->
+        <div class="sa-panel sa-entities-panel">
+          <div class="sa-panel-head">
+            <h3>الإدارات التي أتعامل معها <small>أنشئها من الصفر وأضف لها البريد والحقول</small></h3>
+            <button type="button" id="sa-add-entity" data-can="schema_create">＋ إضافة إدارة</button>
+          </div>
+          <div id="sa-entities"></div>
+        </div>
+
+        <div class="sa-dash-grid">
+          <div class="sa-panel">
+            <div class="sa-panel-head"><h3>أحدث الوثائق</h3><button type="button" data-goto="archive">عرض الكل ←</button></div>
+            <div id="sa-recent"></div>
+          </div>
+          <div class="sa-panel">
+            <div class="sa-panel-head"><h3>توزيع المراسلات</h3></div>
+            <div id="sa-distribution"></div>
+          </div>
+        </div>
+        <div class="sa-panel">
+          <div class="sa-panel-head"><h3>آخر النشاطات</h3></div>
+          <div id="sa-audit"></div>
+        </div>
+      </section>
+
+      <!-- الأرشيف -->
+      <section class="sa-page hidden" id="page-archive">
+        <div class="sa-page-title-row">
+          <div><h2>الأرشيف والمراسلات</h2><p>كل الوثائق مصنّفة: صادر/وارد، داخلي/خارجي، ولاية ووزارة.</p></div>
+          <button type="button" class="sa-btn-primary" id="sa-add-doc" data-can="create">＋ وثيقة جديدة</button>
+        </div>
+        <div class="sa-filter-bar">
+          <input id="sa-archive-search" type="text" placeholder="بحث سريع في الأرشيف…" class="sa-input">
+          <select id="sa-f-direction" class="sa-select"><option value="">كل الاتجاهات</option></select>
+          <select id="sa-f-scope" class="sa-select"><option value="">كل النطاقات</option></select>
+          <select id="sa-f-channel" class="sa-select"><option value="">كل الجهات</option></select>
+          <select id="sa-f-status" class="sa-select"><option value="">كل الحالات</option></select>
+          <button type="button" class="sa-btn-ghost" id="sa-clear-filters">مسح</button>
+        </div>
+        <div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>المرجع</th><th>العنوان</th><th>الاتجاه</th><th>الجهة</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead><tbody id="sa-doc-rows"></tbody></table></div>
+        <div class="sa-table-foot" id="sa-doc-count"></div>
+      </section>
+
+      <!-- اسأل الأرشيف -->
+      <section class="sa-page hidden" id="page-ask">
+        <div class="sa-ask-hero">
+          <p class="sa-kicker"><span class="sa-sparkle">✦</span> يفهم المعنى لا الكلمات</p>
+          <h2>اسأل أرشيف الجامعة بلغتك</h2>
+          <p>اكتب سؤالك كما تقوله لمساعدك، وستحصل على إجابة مُلخّصة + المستندات المصدرية خلال ثانية.</p>
+          <form id="sa-search-form" class="sa-search" autocomplete="off">
+            <button type="button" class="sa-mic" id="sa-mic" title="بحث صوتي">🎤</button>
+            <input id="sa-query" type="text" dir="rtl" placeholder="مثال: مراسلات الولاية الواردة حول المهرجان">
+            <button type="submit" class="sa-search-btn">ابحث ←</button>
+          </form>
+          <div class="sa-suggestions">
+            <span class="sa-sug-label">جرّب:</span>
+            <button type="button" class="sa-chip" data-q="زيادة الرسوم الجامعية">زيادة الرسوم ← رفع المصاريف</button>
+            <button type="button" class="sa-chip" data-q="مراسلات الولاية الواردة">مراسلات الولاية</button>
+            <button type="button" class="sa-chip" data-q="توجيهات وزارة التعليم العالي والبحث العلمي">توجيهات الوزارة</button>
+            <button type="button" class="sa-chip" data-q="قرارات ترقية الأساتذة منذ 2020">ترقية الأساتذة</button>
+          </div>
+        </div>
+        <div id="sa-ask-output"></div>
+      </section>
+
+      <!-- الحسابات -->
+      <section class="sa-page hidden" id="page-accounts">
+        <div class="sa-page-title-row">
+          <div><h2>إدارة الحسابات والصلاحيات</h2><p>سوبر أدمن فقط: أنشئ الحسابات وامنح الصلاحيات لكل مستخدم.</p></div>
+          <button type="button" class="sa-btn-primary" id="sa-add-user" data-can="accounts">＋ حساب جديد</button>
+        </div>
+        <div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>المستخدم</th><th>الدور</th><th>النطاق</th><th>الصلاحيات</th><th>الحالة</th><th></th></tr></thead><tbody id="sa-user-rows"></tbody></table></div>
+        <div class="sa-info-box">💡 الصلاحيات تُمنح من حساب سوبر أدمن. المدير يتحكم كاملاً في الجداول والحقول، لكنه لا يمنح الصلاحيات.</div>
+      </section>
+
+      <!-- الإدارات والجداول والحقول -->
+      <section class="sa-page hidden" id="page-schema">
+        <div class="sa-page-title-row">
+          <div><h2>الإدارات والجداول والحقول</h2><p>الإنشاء بالترتيب: ① أضف الإدارة ← ② أضف جداولها (الصادر / الوارد) ← ③ أضف حقول كل جدول.</p></div>
+          <button type="button" class="sa-btn-primary" id="sa-add-table" data-can="schema_create">＋ إضافة إدارة</button>
+        </div>
+        <div class="sa-builder">
+          <div class="sa-builder-col">
+            <h3><span>①</span> الإدارات</h3>
+            <div id="sa-builder-depts"></div>
+          </div>
+          <div class="sa-builder-col">
+            <h3><span>②</span> جداول الإدارة</h3>
+            <div id="sa-builder-tables"></div>
+          </div>
+          <div class="sa-builder-col">
+            <h3><span>③</span> حقول الجدول</h3>
+            <div id="sa-builder-fields"></div>
+          </div>
+        </div>
+        <div class="sa-info-box">مثال: <b>الولاية</b> إدارة ← فيها جدول<b> الصادر</b> وجدول<b> الوارد</b> ← ولكل جدول حقوله الخاصة. وينطبق نفس الشيء على كل إدارة (الوزارة، إدارة داخلية…).</div>
+      </section>
+
+      <!-- الإعدادات -->
+      <section class="sa-page hidden" id="page-settings">
+        <div class="sa-page-title-row"><div><h2>الإعدادات والنفق</h2><p>ربط التطبيق بنفق Cloudflare وإدارة البيانات المحلية.</p></div></div>
+        <div class="sa-settings-grid">
+          <div class="sa-panel">
+            <div class="sa-panel-head"><h3>رابط النفق (Cloudflare Tunnel)</h3></div>
+            <div class="sa-tunnel-box">
+              <p>لإتاحة التطبيق من أي مكان، شغّل:</p>
+              <code>start-archive.bat</code>
+              <p>سيظهر الرابط هنا بعد تشغيل النفق، ويُحفظ في الملف <b>ARCHIVE_TUNNEL.url</b>.</p>
+              <div id="sa-tunnel-url" class="sa-tunnel-url">— لم يُنشأ رابط بعد —</div>
+            </div>
+          </div>
+          <div class="sa-panel">
+            <div class="sa-panel-head"><h3>البيانات</h3></div>
+            <p class="sa-settings-note">البيانات محفوظة محلياً في المتصفح. يمكنك تصديرها أو إعادة ضبطها إلى البيانات التجريبية.</p>
+            <div class="sa-settings-actions">
+              <button type="button" class="sa-btn-outline" id="sa-export-json">تصدير JSON</button>
+              <button type="button" class="sa-btn-danger" id="sa-reset-data">إعادة ضبط البيانات</button>
+            </div>
+          </div>
+          <div class="sa-panel">
+            <div class="sa-panel-head"><h3>جاهزية Supabase</h3></div>
+            <p class="sa-settings-note">ملف SQL جاهز في <code>supabase/migrations/archive/028_archive_schema.sql</code> لإنشاء الجداول والصلاحيات عند الربط الفعلي.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- نافذة المعاينة -->
+<div class="sa-backdrop hidden" id="sa-backdrop"></div>
+<aside class="sa-drawer" id="sa-drawer">
+  <div class="sa-drawer-head"><div><span class="sa-drawer-eyebrow">معاينة الوثيقة</span><h3 id="sa-d-title">—</h3></div><button type="button" class="sa-close" id="sa-close">✕</button></div>
+  <div class="sa-drawer-body" id="sa-d-body"></div>
+  <div class="sa-drawer-foot"><button type="button" class="sa-btn-outline" id="sa-copy-id">نسخ المرجع</button><button type="button" class="sa-btn-primary" id="sa-ask-doc">اسأل عنها ✦</button></div>
+</aside>
+
+<!-- نافذة عامة -->
+<div class="sa-modal-backdrop hidden" id="sa-modal"><div class="sa-modal" id="sa-modal-box"></div></div>
+
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/search.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

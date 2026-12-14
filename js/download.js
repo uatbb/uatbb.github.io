@@ -279,6 +279,7 @@
       '<span class="public-ref" dir="ltr">' + esc(fmtRef(tender.reference)) + '</span>' +
       kindBadge() +
       facultyChip() +
+      '<span class="public-badge public-badge-fee">' + t('fee_label') + ' ' + esc(tender.fee || '—') + ' دج</span>' +
       '</div>' +
       '<p class="public-text">' + esc(tenderTitle()) + '</p>' +
       '<div class="public-green-box">' +
@@ -329,6 +330,7 @@
       openingCountdownHtml() +
       '<div class="public-info-grid">' +
       '<div class="public-info-box"><div class="public-info-label">' + t('f_duration').replace(' *', '') + '</div><div class="public-info-value">' + esc(tender.duration || '—') + '</div></div>' +
+      '<div class="public-info-box public-info-box-amber"><div class="public-info-label">' + t('fee_label') + '</div><div class="public-info-value" dir="ltr">' + esc(tender.fee || '—') + ' دج</div></div>' +
       '<div class="public-info-box public-info-box-teal"><div class="public-info-label">' + openingLabel + '</div><div class="public-info-value" dir="auto">' + fmtDate(tender.opening_date, true) + '</div></div>' +
       '</div>' +
       '<form id="bidder-form" class="public-form">' +
