@@ -181,6 +181,10 @@
                 <input id="f-duration" class="input" data-i18n-ph="f_duration_ph" placeholder="60 يومًا">
               </div>
               <div class="field">
+                <label class="label" for="f-fee" data-i18n="f_fee">مبلغ دفتر الشروط (دج) *</label>
+                <input id="f-fee" class="input" type="number" dir="ltr" data-i18n-ph="f_fee_ph" placeholder="مثال: 5000" min="0" required>
+              </div>
+              <div class="field">
                 <label class="label" for="f-title-fr" data-i18n="f_title_fr">العنوان بالفرنسي *</label>
                 <input id="f-title-fr" class="input" dir="ltr" placeholder="Consultation — Fourniture d’équipements de laboratoire" required>
               </div>
@@ -334,6 +338,10 @@
             <div class="qr-cell-label" data-i18n="qr_op_l">فتح الأظرفة:</div>
             <div class="qr-cell-value" id="qr-opening"></div>
           </div>
+          <div class="qr-cell">
+            <div class="qr-cell-label" data-i18n="qr_fee_l">المبلغ:</div>
+            <div class="qr-cell-value" id="qr-fee"></div>
+          </div>
         </div>
         <p class="qr-note" data-i18n="qr_note">امسح الرمز بكاميرا الهاتف لفتح صفحة تحميل دفتر الشروط. الرابط المؤقت صالح 10 دقائق، وتُسجَّل بيانات مؤسستك عند كل تحميل.</p>
         <div class="qr-url" dir="ltr" id="qr-url"></div>
@@ -438,7 +446,12 @@
               <input id="e-duration" class="input">
             </div>
             <div class="field">
-              <label class="label" data-i18n="f_opening">موعد فتح الأظرفة *</label>
+              <label class="label" for="e-fee" data-i18n="f_fee">مبلغ دفتر الشروط (دج)</label>
+              <input id="e-fee" class="input" type="number" dir="ltr" min="0">
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" data-i18n="f_opening">موعد فتح الأظرفة *</label>
               <div class="grid-2">
                 <input id="e-date" class="input" type="date" required>
                 <input id="e-time" class="input" type="time" value="10:00" required>

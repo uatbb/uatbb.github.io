@@ -1042,6 +1042,7 @@
       const titleFr = val('f-title-fr').trim();
       const title = val('f-title').trim();
       const duration = val('f-duration');
+      const fee = val('f-fee');
       const opening = (val('f-date') && val('f-time')) ? (val('f-date') + 'T' + val('f-time')) : (val('f-date') ? (val('f-date') + 'T10:00') : '');
       const file = $('f-file').files[0];
       const kindEl = document.querySelector('input[name="f-kind"]:checked');
@@ -1055,6 +1056,7 @@
       if (titleFr.length > 200) return toast(t('t_title_long'), 'error');
       if (title.length > 200) return toast(t('t_title_long'), 'error');
       if (duration.length > 100) return toast(t('t_duration_long'), 'error');
+      if (fee !== '' && isNaN(Number(fee))) return toast(t('t_fee_invalid'), 'error');
       if (isNaN(new Date(opening).getTime())) return toast(t('t_bad_date'), 'error');
 
       const existing = await DB.from('tenders').select('reference');
@@ -1090,6 +1092,7 @@
               title: title.trim(),
               title_fr: titleFr,
               duration: duration.trim(),
+              fee: fee.trim() || null,
               opening_date: officeWallToISO(opening) || new Date(opening).toISOString(),
               faculty_id: facultyId,
             },
@@ -1119,6 +1122,7 @@
             title: title.trim(),
             title_fr: titleFr,
             duration: duration.trim() || null,
+            fee: fee.trim() || null,
             opening_date: new Date(opening).toISOString(),
             pdf_path: pdfPath,
             pdf_source: 'supabase',
@@ -1143,6 +1147,7 @@
           title: title.trim(),
           title_fr: titleFr,
           duration: duration.trim() || null,
+          fee: fee.trim() || null,
           opening_date: new Date(opening).toISOString(),
           secure_link: true,
           faculty_id: facultyId,
@@ -1225,6 +1230,7 @@
       const titleFr = val('e-title-fr').trim();
       const title = val('e-title').trim();
       const duration = val('e-duration').trim();
+      const fee = val('e-fee');
       const opening = (val('e-date') && val('e-time')) ? (val('e-date') + 'T' + val('e-time')) : (val('e-date') ? (val('e-date') + 'T10:00') : '');
       const kindEl = document.querySelector('input[name="e-kind"]:checked');
       const kind = kindEl ? kindEl.value : 'consultation';
@@ -1242,6 +1248,7 @@
             title,
             title_fr: titleFr || null,
             duration,
+            fee: fee || null,
             opening_date: officeWallToISO(opening) || new Date(opening).toISOString(),
             faculty_id: A.scopeOf() === 'all' ? (val('e-faculty') || null) : (A.facultyId || null),
           })
@@ -1372,7 +1379,7 @@
       '</div>' +
       statusBadge(tt.status) +
       '</div>' +
-      '<div class="mt-3 grid grid-cols-2 gap-2 text-sm">' +
+      '<div class="mt-3 grid grid-cols-3 gap-2 text-sm">' +
       '<div class="bg-slate-50 rounded-lg px-3 py-2">' +
       '<div class="text-xs text-slate-400">' + t('card_opening_l') + '</div>' +
       '<div class="text-slate-700">' + fmtDate(tt.opening_date, true) + '</div>' +
@@ -1381,6 +1388,10 @@
       '<div class="bg-slate-50 rounded-lg px-3 py-2">' +
       '<div class="text-xs text-slate-400">' + t('card_downloads_l') + '</div>' +
       '<div class="text-slate-700 font-bold">' + dl + '</div>' +
+      '</div>' +
+      '<div class="bg-amber-50 rounded-lg px-3 py-2">' +
+      '<div class="text-xs text-slate-400">' + t('fee_label') + '</div>' +
+      '<div class="text-amber-700 font-bold">' + esc(tt.fee || '—') + ' دج</div>' +
       '</div>' +
       '</div>' +
         '<div class="mt-3 grid grid-cols-2 gap-2">' +
@@ -1537,6 +1548,7 @@
     $('qr-title').textContent = displayTitle(t);
     $('qr-duration').textContent = t.duration || '—';
     $('qr-opening').textContent = fmtDate(t.opening_date, true);
+    $('qr-fee').textContent = (t.fee || '—') + ' دج';
 
     // الكلية على البطاقة (null = المكتب المركزي)
     const qf = $('qr-faculty');

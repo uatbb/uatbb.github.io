@@ -199,7 +199,10 @@
   };
 
   window.fmtRef = function (ref) {
-    const raw = String(ref || '').trim();
+    let raw = String(ref || '').trim();
+    if (!raw) return '';
+    // إزالة أي N° أو n° أو N ° أو n ° موجودة في البداية لتجنب التكرار عند إعادة التنسيق
+    raw = raw.replace(/^[nN]\s*°\s*/, '').trim();
     if (!raw) return '';
     const tokens = raw.split(/[\s/.\-–—°]+/).filter(Boolean);
     const isYear = (tok) => /^(19|20)\d{2}$/.test(tok);
