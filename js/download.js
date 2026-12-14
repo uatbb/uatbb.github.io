@@ -271,6 +271,7 @@
     currentView = 'opened';
     stopTimers();
     const when = tender.opened_at || tender.opening_date;
+    console.log('DEBUG renderOpened fee:', tender.fee, typeof tender.fee, 'tender:', tender);
     root().innerHTML = shell(
       '<div class="public-center">' +
       iconCircle('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.6 13.4h4.2l1.4 2.8h5.6l1.4-2.8h4.2"/><path d="M6.8 5.4A2 2 0 0 1 8.7 4h6.6a2 2 0 0 1 1.9 1.4l2.1 6.6v4.4a2 2 0 0 1-2 2H6.7a2 2 0 0 1-2-2V12z"/></svg>', 'success') +
@@ -316,6 +317,7 @@
     currentView = 'form';
     stopTimers();
     const openingLabel = t('f_opening').replace(' *', '').replace(' *', '');
+    console.log('DEBUG renderForm fee:', tender.fee, typeof tender.fee, 'tender:', tender);
     root().innerHTML = shell(
       stepBlock(1, t('step1')) +
       '<div class="public-section">' +
