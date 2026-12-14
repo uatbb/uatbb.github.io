@@ -207,10 +207,14 @@
     bindLangToggle();
     renderLoading();
     try {
+      console.log('DEBUG D.init fetching tender id:', tt);
       const { data, error } = await DB.from('tenders_public').select('*').eq('id', tt).maybeSingle();
+      console.log('DEBUG D.init raw data:', data);
+      console.log('DEBUG D.init raw error:', error);
       if (error) throw error;
       if (!data) return renderNotFound();
       tender = data;
+      console.log('DEBUG D.init tender.fee:', tender.fee, 'tender.keys:', Object.keys(tender || {}));
       if (isOpened()) return renderOpened();
       if (tender.status === 'published') return renderForm();
       renderClosed();
