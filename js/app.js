@@ -4,6 +4,8 @@
   const t = (k, v) => I18N.t(k, v);
   let adminStarted = false;
   let lastUserId = null;
+  // ضمان تعريف Adminalways قبل الاستخدام
+  window.Admin = window.Admin || {};
 
   /* ---------- تبديل التبويبات ---------- */
   window.switchTo = function (id) {
