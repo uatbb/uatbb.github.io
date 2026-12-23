@@ -43,6 +43,7 @@
   }
 
   function startAdminApp() {
+    if (!window.DB) return;
     DB.auth.getUser().then(({ data }) => {
       const uid = data && data.user ? data.user.id : null;
       // تبديل الحساب في نفس التبويب → إعادة تحميل كاملة لحالة نظيفة
@@ -59,7 +60,7 @@
       }
       adminStarted = true;
       initBottomNav();
-      window.Admin.init();
+      if (window.Admin && window.Admin.init) window.Admin.init();
     });
   }
 
@@ -224,7 +225,10 @@
       // لوحة المدير: خلف تسجيل الدخول
       $('page-admin').classList.remove('hidden');
       window.Auth.onAuthed = startAdminApp;
-      window.Auth.onSignedOut = () => setTimeout(() => location.reload(), 400);
+      window.Auth.onSignedOut = () => {
+      adminStarted = false;
+      setTimeout(() => location.reload(), 400);
+    };
       window.Auth.init();
       // حارس أمان: إن اختفت كل اللوحات أثناء العودة لتبويب آخر، أعد تطبيق
       // الصلاحيات تلقائيًا بدل انتظار تحديث يدوي للصفحة (F5).
